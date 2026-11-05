@@ -80,6 +80,11 @@ tools:
     top_k_results: 3
     load_max_docs: 5
     doc_content_chars_max: null
+  europe_pmc:
+    enabled: false            # opt-in; no experiment script sets it
+    page_size: 10             # open-access hits scanned when only `query` is given (1-50)
+    max_chars: 20000          # cap on the parsed text returned to the agent
+    http_timeout_seconds: 30  # per HTTP request
 
 graph_logic:
   enabled: false

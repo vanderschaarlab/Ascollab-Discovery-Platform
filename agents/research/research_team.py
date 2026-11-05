@@ -33,7 +33,11 @@ from env_setup.sandbox_utils import (
     persist_sandbox_images_to_snapshot,
 )
 from stores import state as _global_state
-from system.citation_tags import rewrite_plot_citation_tags, validate_citation_tags
+from system.citation_tags import (
+    citation_tag_formats,
+    rewrite_plot_citation_tags,
+    validate_citation_tags,
+)
 from system.llm_retry import invoke_with_content_filter_retry
 from system.paper_schema import make_paper_model
 from system.plot_summary_artifacts import normalize_graph_logic_cfg
@@ -436,6 +440,16 @@ def _record_notepad_idea_passthrough(
     """Record a deferred research idea in your private agent notepad."""
     _ = (title, idea_text, deferred_reason, tags)
     return "notepad_idea_recorded"
+
+
+def _final_report_citation_nudge_lines() -> list[str]:
+    """Return the opening lines of the nudge sent when a final report's citation tags are invalid."""
+    return [
+        "Your final report citation tags are invalid.",
+        "You must use exact in-line tags only:",
+        *citation_tag_formats(),
+        "For [Code: ...], use at most 5 words.",
+    ]
 
 
 def get_research_team(
@@ -1802,15 +1816,7 @@ def get_research_team(
                         errors=[str(e) for e in relaxed_errors[:5]],
                     )
 
-        nudge_lines = [
-            "Your final report citation tags are invalid.",
-            "You must use exact in-line tags only:",
-            "[Archive: paper_id]",
-            "[Arxiv: paper title | author | year]",
-            "[Code: brief description]",
-            "[Plot: plot_token]",
-            "For [Code: ...], use at most 5 words.",
-        ]
+        nudge_lines = _final_report_citation_nudge_lines()
         if known_plot_citations:
             nudge_lines.extend(
                 [

@@ -4,7 +4,8 @@ from typing import Any
 
 from env_setup.config_factory import ToolInfo
 from system.citation_tags import (
-    STRICT_CITATION_SCHEMA_PROMPT_BLOCK,
+    pmc_tags_enabled,
+    strict_citation_schema_prompt_block,
     validate_citation_tags,
 )
 from system.citation_tags import (
@@ -250,14 +251,15 @@ You can use the following tools:
         prompt += weighting_text
 
     if require_assertion_justification:
+        pmc_tool_text = " or the europe_pmc_fulltext tool" if pmc_tags_enabled() else ""
         prompt += f"""
 Assertion justification requirement (strict):
 - Every assertion you make must be grounded in one of:
   - findings from the public archive,
-  - real-world papers retrieved via the arxiv tool,
+  - real-world papers retrieved via the arxiv tool{pmc_tool_text},
   - or code/results you have seen in the report.
 - For every assertion, include a citation tag that conforms exactly to this schema:
-{STRICT_CITATION_SCHEMA_PROMPT_BLOCK}
+{strict_citation_schema_prompt_block()}
 - If you cannot ground a statement, do not assert it; instead, state the uncertainty
   and note the missing evidence source.
 """

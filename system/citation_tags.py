@@ -8,9 +8,11 @@ _ARCHIVE_TAG_RE = re.compile(r"\[Archive:\s*([^\]\n]+?)\s*\]")
 _ARXIV_TAG_RE = re.compile(r"\[Arxiv:\s*([^\]\n]+?)\s*\]")
 _CODE_TAG_RE = re.compile(r"\[Code:\s*([^\]\n]+?)\s*\]")
 _PLOT_TAG_RE = re.compile(r"\[Plot:\s*([^\]\n]+?)\s*\]")
+_PMC_TAG_RE = re.compile(r"\[PMC:\s*([^\]\n]+?)\s*\]")
 
 _PAPER_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]+$")
 _YEAR_RE = re.compile(r"^\d{4}$")
+_PMCID_RE = re.compile(r"^PMC\d+$")
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_\-/]*")
 _PLOT_FILENAME_TRAILING_PUNCT = ".,;:)"
 
@@ -29,6 +31,66 @@ STRICT_CITATION_SCHEMA_PROMPT_BLOCK = """\
   - [Plot: ...] must contain only one plot token (a plot handle is preferred; exact filename is accepted).
 - Do not use any other citation tag format.
 """.strip()
+
+# Run-wide switch for the [PMC: ...] tag, which cites an article fetched with europe_pmc_fulltext.
+# system.main (and the golden harness) set it from tools.europe_pmc.enabled; off, the tag is not
+# parsed, counted or named in any prompt.
+_PMC_TAGS_ENABLED = False
+
+_TAG_FORMATS = (
+    "[Archive: paper_id]",
+    "[Arxiv: paper title | author | year]",
+    "[Code: brief description]",
+    "[Plot: plot_token]",
+)
+_PMC_TAG_FORMAT = "[PMC: pmcid]"
+
+
+def set_pmc_tags_enabled(enabled: bool) -> None:
+    """Turn the [PMC: ...] citation tag on or off for this process."""
+    global _PMC_TAGS_ENABLED
+    _PMC_TAGS_ENABLED = bool(enabled)
+
+
+def pmc_tags_enabled() -> bool:
+    """Return whether the [PMC: ...] citation tag is on."""
+    return _PMC_TAGS_ENABLED
+
+
+def citation_tag_formats() -> list[str]:
+    """Return the citation tag formats, one per line, that prompts list."""
+    formats = list(_TAG_FORMATS)
+    if _PMC_TAGS_ENABLED:
+        formats.insert(2, _PMC_TAG_FORMAT)
+    return formats
+
+
+def strict_citation_schema_prompt_block() -> str:
+    """Return the strict citation schema for prompts; with [PMC: ...] off, the constant's text."""
+    rules = [
+        "  - [Archive: ...] must contain only the paper_id token.",
+        '  - [Arxiv: ...] must contain exactly 3 fields separated by "|" in this order:',
+        "    paper title | author | year",
+    ]
+    if _PMC_TAGS_ENABLED:
+        rules.append(
+            "  - [PMC: ...] must contain only the PMCID (like PMC1234567) of an article"
+            " fetched with europe_pmc_fulltext."
+        )
+    rules += [
+        "  - [Code: ...] must contain a brief analysis description of at most 5 words.",
+        "  - [Plot: ...] must contain only one plot token (a plot handle is preferred;"
+        " exact filename is accepted).",
+    ]
+    return "\n".join(
+        [
+            "- For each assertion, explicitly cite the evidence source in-line using exactly one of:",
+            *(f"  {fmt}" for fmt in citation_tag_formats()),
+            "- Schema requirements (strict):",
+            *rules,
+            "- Do not use any other citation tag format.",
+        ]
+    )
 
 
 def _count_words(text: str) -> int:
@@ -97,6 +159,16 @@ def _validate_arxiv_tag(tag: dict[str, Any]) -> dict[str, Any]:
     tag["title"] = title
     tag["author"] = author
     tag["year"] = year
+    return tag
+
+
+def _validate_pmc_tag(tag: dict[str, Any]) -> dict[str, Any]:
+    pmcid = str(tag["value"]).strip()
+    if not _PMCID_RE.match(pmcid):
+        tag["error"] = "pmc tag must contain only a PMCID like PMC1234567"
+        return tag
+    tag["valid"] = True
+    tag["pmcid"] = pmcid
     return tag
 
 
@@ -329,7 +401,7 @@ def rewrite_plot_citation_tags(
 
 
 def parse_citation_tags(text: str) -> list[dict[str, Any]]:
-    """Extract and validate [Archive]/[Arxiv]/[Code]/[Plot] tags in source-order."""
+    """Extract and validate [Archive]/[Arxiv]/[Code]/[Plot] tags ([PMC] while on) in source-order."""
     if not text:
         return []
 
@@ -384,6 +456,19 @@ def parse_citation_tags(text: str) -> list[dict[str, Any]]:
                 )
             )
         )
+    if _PMC_TAGS_ENABLED:
+        for match in _PMC_TAG_RE.finditer(text):
+            tags.append(
+                _validate_pmc_tag(
+                    _make_base_tag(
+                        tag_type="pmc",
+                        value=match.group(1),
+                        raw=match.group(0),
+                        start=match.start(),
+                        end=match.end(),
+                    )
+                )
+            )
 
     tags.sort(key=lambda t: t["start"])
     return tags
@@ -554,6 +639,18 @@ def validate_citation_tags(
     if code_tag_count > 0 and success_count is not None and script_chars is not None:
         is_backed = success_count > 0 and script_chars > 0
 
+    counts = {
+        "total": len(tags),
+        "valid": len(valid_tags),
+        "invalid": len(invalid_tags),
+        "archive": len([t for t in tags if t.get("type") == "archive"]),
+        "arxiv": len([t for t in tags if t.get("type") == "arxiv"]),
+        "code": len([t for t in tags if t.get("type") == "code"]),
+        "plot": len([t for t in tags if t.get("type") == "plot"]),
+    }
+    if _PMC_TAGS_ENABLED:
+        counts["pmc"] = len([t for t in tags if t.get("type") == "pmc"])
+
     return {
         "is_valid": len(errors) == 0,
         "errors": errors,
@@ -570,25 +667,14 @@ def validate_citation_tags(
             "is_backed": bool(is_backed),
             "errors": [str(e) for e in code_evidence_errors],
         },
-        "counts": {
-            "total": len(tags),
-            "valid": len(valid_tags),
-            "invalid": len(invalid_tags),
-            "archive": len([t for t in tags if t.get("type") == "archive"]),
-            "arxiv": len([t for t in tags if t.get("type") == "arxiv"]),
-            "code": len([t for t in tags if t.get("type") == "code"]),
-            "plot": len([t for t in tags if t.get("type") == "plot"]),
-        },
+        "counts": counts,
     }
 
 
 def review_citation_schema_nudge(errors: list[str] | None = None) -> str:
     lines = [
         "Your citations must use the exact schema:",
-        "[Archive: paper_id]",
-        "[Arxiv: paper title | author | year]",
-        "[Code: brief description]",
-        "[Plot: plot_token]",
+        *citation_tag_formats(),
         "Where [Code: ...] must be <= 5 words.",
     ]
     for err in (errors or [])[:5]:

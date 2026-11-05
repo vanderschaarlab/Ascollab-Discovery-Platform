@@ -65,3 +65,45 @@ def test_reviewer_prompt_has_no_metrics_guidance_when_metrics_are_off(mode):
     prompt = harness._reviewer_prompt(cfg)
     assert "METRICS" not in prompt and "metric values" not in prompt
     assert "justify the Overall Recommendation." in prompt
+
+
+@pytest.mark.parametrize("fixture_id", sorted(CONDITIONS))
+def test_europe_pmc_is_off_in_every_condition(fixture_id):
+    spec = CONDITIONS[fixture_id]
+    assert not any("europe_pmc" in o for o in spec["overrides"])
+    fixture = harness.build_fixture(spec["config_name"], spec["overrides"])
+    assert "europe_pmc_fulltext" not in fixture["tools"]["primary"]
+    assert "europe_pmc_fulltext" not in fixture["tools"]["collab"]
+    for kind in ("research", "reviewer", "metareviewer"):
+        prompt = fixture["prompts"][kind]
+        assert isinstance(prompt, str), (kind, prompt)
+        assert "europe_pmc_fulltext" not in prompt and "[PMC:" not in prompt, kind
+
+
+def test_europe_pmc_is_offered_when_enabled_and_off_again_for_the_next_condition():
+    from system.citation_tags import pmc_tags_enabled
+
+    on = harness.compose(
+        "ascollab",
+        [
+            "tools.europe_pmc.enabled=true",
+            "research.prior_papers.enabled=true",
+            "research.full_citing=true",
+            "review.require_assertion_justification=true",
+        ],
+    )
+    task, _collab = harness._task_config(on)
+    for tools in (task.primary_agent_tools, task.collab_agent_tools):
+        names = list(tools)
+        assert names.index("europe_pmc_fulltext") == names.index("arxiv") + 1
+    research = harness._research_prompt(on, task)
+    line = task.primary_agent_tools["europe_pmc_fulltext"].tool_signature
+    assert line in research
+    assert all(f'"{arg}"' in line for arg in ("pmcid", "doi", "pmid", "query"))
+    assert "[PMC: pmcid]" in research
+    reviewer = harness._reviewer_prompt(on)
+    assert "[PMC: pmcid]" in reviewer and "the europe_pmc_fulltext tool" in reviewer
+
+    off = harness.build_fixture("ascollab", [])
+    assert pmc_tags_enabled() is False
+    assert "[PMC:" not in off["prompts"]["research"] + off["prompts"]["reviewer"]

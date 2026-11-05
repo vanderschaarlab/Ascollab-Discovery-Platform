@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- An optional Europe PMC full-text tool, `europe_pmc_fulltext`, for research agents,
+  collaborators and reviewers, with a `[PMC: <pmcid>]` citation tag. Off by default
+  (`tools.europe_pmc.enabled`; see `docs/running.md`).
+
 ## 1.0.0
 
 Initial public release, with the code for the paper's experiments:

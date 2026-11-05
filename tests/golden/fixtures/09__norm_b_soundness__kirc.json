@@ -316,7 +316,13 @@
     "load_max_docs": 5,
     "top_k_results": 3
    },
-   "arxiv_http_timeout_seconds": 30
+   "arxiv_http_timeout_seconds": 30,
+   "europe_pmc": {
+    "enabled": false,
+    "http_timeout_seconds": 30,
+    "max_chars": 20000,
+    "page_size": 10
+   }
   }
  },
  "config_name": "ascollab",

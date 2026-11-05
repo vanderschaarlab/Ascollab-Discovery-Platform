@@ -56,6 +56,7 @@ def test_release_defaults():
     assert cfg.research.nature_style_papers_prompt.enabled is False
     assert cfg.research.metacognition_feedback.enabled is False
     assert cfg.graph_logic.enabled is False
+    assert cfg.tools.europe_pmc.enabled is False
     assert cfg.bootstrap.enabled is False
     assert list(cfg.bootstrap.pool_path) == []
     assert cfg.reputation.enabled is False

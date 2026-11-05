@@ -24,7 +24,7 @@ Markers (`pytest.ini`):
 
 | Marker | Needs | Run with |
 |---|---|---|
-| `integration` | Live services: a filled-in model endpoint (it costs money) or the arXiv API | `-m integration` |
+| `integration` | Live services: a filled-in model endpoint (it costs money), or the arXiv or Europe PMC API | `-m integration` |
 | `sandbox` | A running sandbox server ([sandbox.md](../sandbox.md)) | `-m sandbox` |
 | `slow` | Nothing external; long-running | included by default |
 

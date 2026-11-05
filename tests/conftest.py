@@ -8,6 +8,7 @@ import pytest
 from langchain_core.embeddings import Embeddings
 from langchain_core.messages import AIMessage
 
+from system.citation_tags import set_pmc_tags_enabled
 from system.schema import (
     AgentNetworkMetadata,
     AgentProfile,
@@ -72,6 +73,13 @@ def pytest_configure(config: pytest.Config) -> None:
 def _no_langsmith_tracing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every test without LangChain/LangSmith tracing variables (see tests/isolation.py)."""
     remove_tracing_variables(monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def _pmc_tags_off_after_test():
+    """Turn the run-wide [PMC: ...] tag switch back off, so no test leaks it into the next."""
+    yield
+    set_pmc_tags_enabled(False)
 
 
 class DeterministicEmbeddings(Embeddings):

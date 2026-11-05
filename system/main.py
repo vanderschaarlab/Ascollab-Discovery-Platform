@@ -23,9 +23,11 @@ from env_setup.build_llms import (
 from env_setup.config_factory import build_config
 from env_setup.preflight_data import preflight_data
 from env_setup.sandbox_utils import SandboxClient
+from env_setup.tools import literature_tools_cfg
 from stores import state
 from system.async_utils import patch_arxiv_client_timeout, safe_asyncio_run
 from system.bootstrap_iteration import build_bootstrap_selection
+from system.citation_tags import set_pmc_tags_enabled
 from system.fixed_workflow import (
     make_fixed_workflow_context_by_agent,
     make_fixed_workflow_metadata,
@@ -892,13 +894,10 @@ def main(exp_cfg: DictConfig):
     if enable_collaboration_tools:
         tools_cfg["establish_collaboration"] = {}
         tools_cfg["communicate_with_collaborator"] = {}
-    arxiv_cfg = tool_cfg.get("arxiv", {}) or {}
-    if bool(arxiv_cfg.get("enabled", True)):
-        tools_cfg["arxiv"] = {
-            "top_k_results": int(arxiv_cfg.get("top_k_results", 3)),
-            "load_max_docs": int(arxiv_cfg.get("load_max_docs", 5)),
-            "doc_content_chars_max": arxiv_cfg.get("doc_content_chars_max", None),
-        }
+    tools_cfg.update(literature_tools_cfg(tool_cfg))
+    pmc_enabled = "europe_pmc_fulltext" in tools_cfg
+    set_pmc_tags_enabled(pmc_enabled)
+    log.info("[tools] europe_pmc_fulltext=%s", "on" if pmc_enabled else "off")
 
     task_config = build_config(
         dataset_keys=exp_cfg.discovery_dataset.dataset_keys,

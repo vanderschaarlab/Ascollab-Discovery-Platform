@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_community.tools.arxiv.tool import ArxivQueryRun
@@ -11,8 +12,10 @@ from env_setup.langchain_tools import (
     establish_collaboration_tool,
     paper_search_tool,
 )
+from env_setup.pmc_tool import EuropePMCFulltextArgs, europe_pmc_fulltext_tool_impl
 from env_setup.sandbox_tools import (
     _emit_arxiv_code,
+    _emit_europe_pmc_code,
     _emit_search_agent_registry_code,
 )
 from system.trackers import record_tool_query
@@ -23,6 +26,7 @@ SUPPORTED_TOOLS = {
     "search_agent_registry",
     "establish_collaboration",
     "communicate_with_collaborator",
+    "europe_pmc_fulltext",
 }
 
 
@@ -36,6 +40,11 @@ DEFAULTS = {
     "search_agent_registry": {},
     "establish_collaboration": {},
     "communicate_with_collaborator": {},
+    "europe_pmc_fulltext": {
+        "page_size": 10,
+        "max_chars": 20000,
+        "http_timeout_seconds": 30,
+    },
 }
 
 
@@ -62,6 +71,9 @@ def retrieve_tool_signatures(tools_cfg: dict) -> dict[str, dict[str, str]]:
 
         elif name == "search_internal_archive":
             code, sig = _emit_search_agent_registry_code(params)
+
+        elif name == "europe_pmc_fulltext":
+            code, sig = _emit_europe_pmc_code()
 
         else:
             code, sig = "# No code available for this tool.", "No signature available."
@@ -189,6 +201,41 @@ def make_tools(tools_cfg: dict) -> dict[str, StructuredTool]:
                 ),
             )
 
+        elif name == "europe_pmc_fulltext":
+            # Named parameters, so a bare-string input (LangChain passes it to the first field)
+            # arrives as `pmcid` and the tool's own check reports it.
+            def _run_epmc(
+                pmcid: str | None = None,
+                doi: str | None = None,
+                pmid: str | None = None,
+                query: str | None = None,
+                *,
+                _params=params,
+            ) -> str:
+                given = {"pmcid": pmcid, "doi": doi, "pmid": pmid, "query": query}
+                kwargs = {k: v for k, v in given.items() if v is not None}
+                try:
+                    record_tool_query("europe_pmc_fulltext", _extract_query(kwargs))
+                except Exception:
+                    pass
+                return europe_pmc_fulltext_tool_impl(
+                    **kwargs,
+                    page_size=int(_params["page_size"]),
+                    max_chars=int(_params["max_chars"]),
+                    http_timeout_seconds=float(_params["http_timeout_seconds"]),
+                )
+
+            tools[name] = StructuredTool.from_function(
+                name="europe_pmc_fulltext",
+                func=_run_epmc,
+                args_schema=EuropePMCFulltextArgs,
+                description=(
+                    "Fetch the full text of one open-access PubMed Central article from Europe PMC "
+                    "by pmcid, doi or pmid, or the first open-access hit for a free-text query; "
+                    "returns JSON with status, pmcid, parsed sections, truncated and cite_as."
+                ),
+            )
+
         elif name == "establish_collaboration":  # NEW
             tools[name] = establish_collaboration_tool
 
@@ -200,3 +247,38 @@ def make_tools(tools_cfg: dict) -> dict[str, StructuredTool]:
             raise ValueError(f"No implementation for tool: {name}")
 
     return tools
+
+
+def literature_tools_cfg(tool_cfg: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """Return the literature tools a run offers, built from its ``tools`` config block.
+
+    ``system.main`` and the golden harness both call this, so the tools the golden tests check
+    are the ones a run gets.
+
+    Args:
+        tool_cfg: The run's ``tools`` config; missing keys take their defaults.
+
+    Returns:
+        ``tools_cfg`` entries: ``arxiv`` unless ``tools.arxiv.enabled`` is false, then
+        ``europe_pmc_fulltext`` when ``tools.europe_pmc.enabled`` is true.
+    """
+    tool_cfg = tool_cfg or {}
+    out: dict[str, dict[str, Any]] = {}
+    arxiv_cfg = tool_cfg.get("arxiv", {}) or {}
+    if bool(arxiv_cfg.get("enabled", True)):
+        out["arxiv"] = {
+            "top_k_results": int(arxiv_cfg.get("top_k_results", 3)),
+            "load_max_docs": int(arxiv_cfg.get("load_max_docs", 5)),
+            "doc_content_chars_max": arxiv_cfg.get("doc_content_chars_max", None),
+        }
+    pmc_cfg = tool_cfg.get("europe_pmc", {}) or {}
+    if bool(pmc_cfg.get("enabled", False)):
+        defaults = DEFAULTS["europe_pmc_fulltext"]
+        out["europe_pmc_fulltext"] = {
+            "page_size": int(pmc_cfg.get("page_size", defaults["page_size"])),
+            "max_chars": int(pmc_cfg.get("max_chars", defaults["max_chars"])),
+            "http_timeout_seconds": float(
+                pmc_cfg.get("http_timeout_seconds", defaults["http_timeout_seconds"])
+            ),
+        }
+    return out

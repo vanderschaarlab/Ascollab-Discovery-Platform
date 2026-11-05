@@ -13,7 +13,6 @@ for dataset in $(datasets_or_default "kirc"); do
       V_T=20
       V_SETTING=network_homo
       V_GPT4O=16 V_GPT5=0 V_DEEPSEEK=0 V_LLAMA=0
-      V_PRIOR_PAPERS=true V_FULL_CITING=true
       V_SELF_REFLECTION=true V_NATURE_STYLE=true V_GRAPH_LOGIC=true
       if [[ "${variant}" == "no_feedback" ]]; then
         V_METACOGNITION=false mode=none

@@ -100,8 +100,14 @@ def _network_flags(cfg) -> tuple[bool, bool]:
 
 
 def _task_config(cfg):
-    """Mirror of the tool and task-config construction in system.main."""
+    """Mirror of the tool and task-config construction in system.main.
+
+    The literature tools and the [PMC: ...] tag switch come from the same calls system.main makes;
+    the switch is set for every condition, on or off, so no setting leaks into the next one.
+    """
     from env_setup.config_factory import build_config
+    from env_setup.tools import literature_tools_cfg
+    from system.citation_tags import set_pmc_tags_enabled
     from system.fixed_workflow import (
         normalize_fixed_workflow_cfg,
         remove_agent_registry_search_tool,
@@ -114,13 +120,8 @@ def _task_config(cfg):
     if collab:
         tools_cfg["establish_collaboration"] = {}
         tools_cfg["communicate_with_collaborator"] = {}
-    arxiv = cfg.tools.get("arxiv", {}) or {}
-    if bool(arxiv.get("enabled", True)):
-        tools_cfg["arxiv"] = {
-            "top_k_results": int(arxiv.get("top_k_results", 3)),
-            "load_max_docs": int(arxiv.get("load_max_docs", 5)),
-            "doc_content_chars_max": arxiv.get("doc_content_chars_max", None),
-        }
+    tools_cfg.update(literature_tools_cfg(cfg.tools))
+    set_pmc_tags_enabled("europe_pmc_fulltext" in tools_cfg)
     task = build_config(
         dataset_keys=list(cfg.discovery_dataset.dataset_keys),
         python_package_set_key=cfg.discovery_dataset.target,

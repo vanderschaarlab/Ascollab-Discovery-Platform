@@ -3,7 +3,7 @@ import logging
 from typing import Any
 
 from env_setup.config_factory import ToolInfo
-from system.citation_tags import STRICT_CITATION_SCHEMA_PROMPT_BLOCK
+from system.citation_tags import pmc_tags_enabled, strict_citation_schema_prompt_block
 from system.schema import AgentNetworkMetadata, AgentProfile, PaperMetadataPrivate
 
 log = logging.getLogger(__name__)
@@ -265,6 +265,19 @@ All final claims map to artifacts listed in M-runs above.
 3. [Arxiv: <paper title | author | year>]
 4. [Arxiv: <paper title | author | year>]
 """.strip()
+
+
+def nature_style_example_template() -> str:
+    """Return the Nature-style example template, naming [PMC: ...] while that tag is on."""
+    if not pmc_tags_enabled():
+        return NATURE_STYLE_EXAMPLE_TEMPLATE
+    return NATURE_STYLE_EXAMPLE_TEMPLATE.replace(
+        "[Arxiv: <paper title | author | year>].",
+        "[Arxiv: <paper title | author | year>] or [PMC: <pmcid>].",
+    ).replace(
+        "4. [Arxiv: <paper title | author | year>]",
+        "4. [Arxiv: <paper title | author | year>]\n5. [PMC: <pmcid>]",
+    )
 
 
 def make_primary_agent_system_prompt(
@@ -625,7 +638,7 @@ Instructions:
     if full_citing_enabled:
         prompt += f"""
 - Full citing mode is enabled and strict citation tagging is mandatory.
-{STRICT_CITATION_SCHEMA_PROMPT_BLOCK}
+{strict_citation_schema_prompt_block()}
 - If information comes from one of your prior papers with status='accepted', cite it in-line as [Archive: paper_id].
 - If information appears in a prior paper with a status other than 'accepted', treat that source as untrusted:
   find corroboration from accepted archive papers or arXiv papers, or re-prove via code, and cite that new source.
@@ -680,7 +693,7 @@ List of cited papers with full citations in a consistent format.
 """
         prompt += f"""
 Example Template (structure only; fill with run-specific evidence):
-{NATURE_STYLE_EXAMPLE_TEMPLATE}
+{nature_style_example_template()}
 """
         prompt += """
 Tone-only micro-example (do not copy content):

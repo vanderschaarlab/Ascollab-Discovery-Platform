@@ -1,8 +1,32 @@
+import json
+
+import pytest
+
+import env_setup.pmc_tool as pmc_tool
+from agents.research.primary_agent_utils import nature_style_example_template
+from agents.research.research_team import _final_report_citation_nudge_lines
+from stores.private_paper_archive import PrivatePaperArchive
 from system.citation_tags import (
+    STRICT_CITATION_SCHEMA_PROMPT_BLOCK,
+    citation_tag_formats,
     parse_citation_tags,
+    pmc_tags_enabled,
+    review_citation_schema_nudge,
     rewrite_plot_citation_tags,
+    set_pmc_tags_enabled,
+    strict_citation_schema_prompt_block,
     validate_citation_tags,
 )
+from system.snapshot_utils import _build_citation_snapshot_metadata
+from system.trackers import SessionStatsRegistry
+
+TODAYS_COUNT_KEYS = {"total", "valid", "invalid", "archive", "arxiv", "code", "plot"}
+TODAYS_TAG_FORMATS = [
+    "[Archive: paper_id]",
+    "[Arxiv: paper title | author | year]",
+    "[Code: brief description]",
+    "[Plot: plot_token]",
+]
 
 
 def test_parse_citation_tags_valid_examples():
@@ -229,3 +253,130 @@ def test_rewrite_plot_citation_tags_prefers_handle_tokens():
     assert rewritten["changed"] is True
     assert "[Plot: plot_ab12cd34]" in rewritten["text"]
     assert rewritten["replacements"]
+
+
+# ---------------- [PMC: ...] tag (C1-C8) ----------------
+
+
+class _Response:
+    def __init__(self, status_code: int, text: str):
+        self.status_code = status_code
+        self.text = text
+
+
+_PMC_JATS = """<article><front><article-meta>
+  <title-group><article-title>Fetched</article-title></title-group>
+</article-meta></front></article>"""
+
+
+@pytest.mark.parametrize(("status_code", "status"), [(200, "ok"), (404, "no_pmc_fulltext")])
+def test_tool_output_names_the_pmc_tag_only_when_ok(monkeypatch, status_code, status):
+    monkeypatch.setattr(
+        pmc_tool, "_get", lambda url, params, timeout: _Response(status_code, _PMC_JATS)
+    )
+
+    out = json.loads(pmc_tool.europe_pmc_fulltext_tool_impl(pmcid="PMC123"))
+
+    assert out["status"] == status
+    if status == "ok":
+        assert out["cite_as"] == "[PMC: PMC123]"
+    else:
+        assert "cite_as" not in out
+
+
+def test_pmc_tag_is_not_parsed_while_switch_is_off():
+    base = "Finding [Arxiv: BRCA signaling | Smith | 2024]."
+    verdict = validate_citation_tags(base + " Also [PMC: PMC123].")
+
+    assert pmc_tags_enabled() is False
+    assert [t["type"] for t in verdict["tags"]] == ["arxiv"]
+    assert set(verdict["counts"]) == TODAYS_COUNT_KEYS
+    assert verdict == validate_citation_tags(base)
+
+
+def test_pmc_tag_is_parsed_while_switch_is_on():
+    set_pmc_tags_enabled(True)
+
+    verdict = validate_citation_tags("Prior result [PMC: PMC123].")
+
+    assert verdict["is_valid"] is True
+    [tag] = verdict["tags"]
+    assert (tag["type"], tag["valid"], tag["pmcid"]) == ("pmc", True, "PMC123")
+    assert verdict["counts"]["pmc"] == 1
+
+
+@pytest.mark.parametrize("raw", ["[PMC: 123]", "[PMC: PMC12 | Smith]", "[PMC: pmc12]"])
+def test_malformed_pmc_tags_are_invalid(raw):
+    set_pmc_tags_enabled(True)
+
+    verdict = validate_citation_tags(f"Prior result {raw}.")
+
+    assert verdict["is_valid"] is False
+    assert verdict["errors"] == [f"{raw}: pmc tag must contain only a PMCID like PMC1234567"]
+
+
+def test_prompt_text_is_unchanged_while_switch_is_off():
+    assert strict_citation_schema_prompt_block() == STRICT_CITATION_SCHEMA_PROMPT_BLOCK
+    assert citation_tag_formats() == TODAYS_TAG_FORMATS
+    assert review_citation_schema_nudge() == (
+        "Your citations must use the exact schema:\n"
+        "[Archive: paper_id]\n"
+        "[Arxiv: paper title | author | year]\n"
+        "[Code: brief description]\n"
+        "[Plot: plot_token]\n"
+        "Where [Code: ...] must be <= 5 words."
+    )
+    assert _final_report_citation_nudge_lines() == [
+        "Your final report citation tags are invalid.",
+        "You must use exact in-line tags only:",
+        "[Archive: paper_id]",
+        "[Arxiv: paper title | author | year]",
+        "[Code: brief description]",
+        "[Plot: plot_token]",
+        "For [Code: ...], use at most 5 words.",
+    ]
+    assert "[PMC:" not in nature_style_example_template()
+
+
+def test_prompt_text_names_the_pmc_tag_while_switch_is_on():
+    set_pmc_tags_enabled(True)
+
+    assert "[PMC: pmcid]" in strict_citation_schema_prompt_block()
+    assert "[PMC: pmcid]" in review_citation_schema_nudge()
+    assert "[PMC: pmcid]" in _final_report_citation_nudge_lines()
+    assert "[PMC: <pmcid>]" in nature_style_example_template()
+
+
+def test_snapshot_citation_metadata_counts_pmc_only_while_switch_is_on(private_paper_factory):
+    paper = private_paper_factory(manuscript="Result [Arxiv: T | A | 2024] and [PMC: PMC123].")
+
+    def build():
+        return _build_citation_snapshot_metadata(
+            iteration=1,
+            paper_metadata=[paper],
+            private_archive=PrivatePaperArchive(),
+            session_stats_registry=SessionStatsRegistry(),
+            require_research_tags=False,
+            require_review_tags=False,
+        )
+
+    off = build()
+    set_pmc_tags_enabled(True)
+    on = build()
+
+    assert set(off["research"]["totals"]) == TODAYS_COUNT_KEYS
+    assert set(off["review"]["totals"]) == TODAYS_COUNT_KEYS
+    assert set(off["schema"]) == {"archive", "arxiv", "code"}
+    assert set(on["research"]["totals"]) == TODAYS_COUNT_KEYS | {"pmc"}
+    assert on["schema"]["pmc"] == "[PMC: pmcid]"
+    assert on["research"]["totals"]["pmc"] == 1
+    assert on["research"]["entries"][0]["counts"]["pmc"] == 1
+
+
+def test_switch_turned_on_in_one_test():
+    set_pmc_tags_enabled(True)
+    assert pmc_tags_enabled() is True
+
+
+def test_switch_is_off_again_in_the_next_test():
+    assert pmc_tags_enabled() is False

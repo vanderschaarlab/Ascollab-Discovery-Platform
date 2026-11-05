@@ -109,6 +109,7 @@ keys.
 | `network.social_memory.mode` | `cumulative` | `cumulative`: the public archive keeps every accepted paper. `markovian`: it keeps only the papers accepted in the previous iteration (the private archive keeps everything). |
 | `memory.max_k` | 5 | Most results one archive or registry search returns (the agents' search tools ask for 3 unless they pass `k`). The other `memory.*` keys weight the ranking of results by citations and recency. |
 | `tools.arxiv.enabled` | true | The arXiv search tool (`tools.arxiv.top_k_results` [3]; `tools.arxiv_http_timeout_seconds` [30]) |
+| `tools.europe_pmc.enabled` | false | The Europe PMC full-text tool and the `[PMC: …]` citation tag (`tools.europe_pmc.page_size` [10]; `tools.europe_pmc.max_chars` [20000]; `tools.europe_pmc.http_timeout_seconds` [30]) |
 
 ### Research
 
@@ -121,8 +122,8 @@ keys.
 | `research.max_concurrent_research_agents` | 10 | Most research sessions running at once. `null`: derived from the sandbox's `SANDBOX_MAX_SESSIONS`. |
 | `research.execute_code_retries`, `research.execute_code_retry_delay_seconds` | 120, 5 | Retries, and the delay between them, when the sandbox session is busy or a request fails |
 | `research.code_collaboration` | true | With collaboration tools on: collaborators edit one shared Python script. `false`: they only exchange messages. |
-| `research.prior_papers.enabled` | false | Put the agent's own earlier papers in its prompt. `research.prior_papers.mode` [`full`]: all in full; `summary`: the latest `keep_full` [1] in full, older ones summarised by the model in `summary_cfg_path`. |
-| `research.full_citing` | false | Strict citation tags in papers. Takes effect only with `prior_papers.enabled=true` and `mode=full`; otherwise the run logs a warning and turns it off. |
+| `research.prior_papers.enabled` | false | Put the agent's own earlier papers in its prompt. `research.prior_papers.mode` [`full`]: all in full; `summary`: the latest `keep_full` [1] in full, older ones summarised by the model in `summary_cfg_path`. On, in `full` mode, in every experiment. |
+| `research.full_citing` | false | Strict citation tags in papers. Takes effect only with `prior_papers.enabled=true` and `mode=full`; otherwise the run logs a warning and turns it off. On in every experiment. |
 | `research.self_reflection_prompt.enabled` | false | From iteration 2, agents first write a self-reflection on their weakest review scores |
 | `research.nature_style_papers_prompt.enabled` | false | Ask for a fixed paper structure (title, summary, research question, hypothesis and findings, ...) |
 | `research.metacognition_feedback.enabled`, `.mode` | false, `none` | Give each agent feedback on its earlier papers: `meta_review_only`, `meta_review_with_metrics` or `metrics_only` (experiment 04) |

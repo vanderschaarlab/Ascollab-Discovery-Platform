@@ -137,7 +137,8 @@ Each `summary_manifest.jsonl` row has the manifest's run, agent and sandbox fiel
 
 A paper cites a plot with `[Plot: <token>]`, where the token is a plot handle (preferred) or an
 exact plot file name. It is one of the four tags of the strict citation format, with
-`[Archive: ...]`, `[Arxiv: ...]` and `[Code: ...]`.
+`[Archive: ...]`, `[Arxiv: ...]` and `[Code: ...]`. With `tools.europe_pmc.enabled=true`, a fifth
+tag, `[PMC: <pmcid>]`, cites an article fetched with `europe_pmc_fulltext`.
 
 When the agent submits its final report with graph logic on, the report is checked
 (`system/citation_tags.py`):

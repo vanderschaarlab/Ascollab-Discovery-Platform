@@ -651,7 +651,7 @@ def _compute_support_metrics(
             tool_calls = dict(tool_calls)
         code_execs_successful = int(getattr(stats, "code_executions_successful", 0) or 0)
 
-    _LITERATURE_TOOLS = ("arxiv", "search_internal_archive")
+    _LITERATURE_TOOLS = ("arxiv", "search_internal_archive", "europe_pmc_fulltext")
 
     external_papers_read = 0
     for name in _LITERATURE_TOOLS:

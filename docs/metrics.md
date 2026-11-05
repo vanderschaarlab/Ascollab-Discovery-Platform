@@ -70,7 +70,7 @@ papers at the time of review.
 
 | Group | Metric | Meaning |
 |---|---|---|
-| support | `external_papers_read` | Number of `arxiv` and `search_internal_archive` tool calls in the research session, collaborators' calls included (calls, not papers) |
+| support | `external_papers_read` | Number of `arxiv`, `europe_pmc_fulltext` and `search_internal_archive` tool calls in the research session, collaborators' calls included (calls, not papers) |
 | support | `successful_code_executions` | Number of successful `execute_code` calls |
 | support | `lines_of_code` | Non-blank, non-comment lines sent to `execute_code`, failed calls included |
 | support | `evidence_types_present` | Kinds of evidence named in the text: `numerical_data`, `statistical_test`, `causal_graph_dag`, `survival_plot_hazard_ratio`, `correlation_regression_clustering` |

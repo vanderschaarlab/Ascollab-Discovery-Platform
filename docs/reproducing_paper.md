@@ -20,11 +20,16 @@ DATASETS=kirc ITERATIONS=1 NUM_AGENTS=2 CONDITIONS=ascollab \
 
 - **Settings.** Each run starts from [`sys_config/ascollab.yaml`](../sys_config/ascollab.yaml) and
   sets, explicitly, every setting that differs between experiments (number of rounds, network
-  setting and tools, model mix, prior papers, timeouts, concurrency and the optional prompt and
-  feedback features). Experiments 01–05 share one group of these values and 06–10 another
+  setting and tools, model mix, timeouts, concurrency and the optional prompt and feedback
+  features). Experiments 01–05 share one group of these values and 06–10 another
   (`profile_main` and `profile_extended` in
   [`lib/common.sh`](../scripts/experiments/lib/common.sh)); each condition then changes what it
   manipulates. `DRY_RUN=1` shows the full command for every run.
+- **Prior papers and strict citations.** To re-create the paper, every experiment runs with each
+  agent's own earlier papers in its prompt, in full (`research.prior_papers.enabled=true`,
+  `research.prior_papers.mode=full`), and with strict citation tags checked in every paper
+  (`research.full_citing=true`). Both are off in `sys_config/ascollab.yaml`, and the scripts turn
+  them on ([Social memory](how_it_works.md#social-memory)).
 - **Run names.** A run is named `ascollab_<experiment>_<dataset>_<condition>_seed_<k>`; its
   snapshots go to `snapshots/<run name>_<timestamp>/`. `rank.sh` takes the latest matching run
   that finished its last round T (T is the experiment's, or `ITERATIONS` when set; the round's
@@ -80,7 +85,7 @@ The full system against simpler networks.
 | `ascollab` | The full system: generated profiles, the 6 / 5 / 5 GPT-4o / GPT-5 / DeepSeek mix |
 
 Shared settings: T = 40, 480 s per code cell, 720 s per research session, no set cap on concurrent
-research agents (`null`: the cap follows the sandbox's `SANDBOX_MAX_SESSIONS`), prior papers off.
+research agents (`null`: the cap follows the sandbox's `SANDBOX_MAX_SESSIONS`).
 Datasets: `kirc`, `luad`, `paad`, `nhanes`.
 
 `rank.sh`: all six condition pairs × the novelty, significance, soundness and overall (`default`)
@@ -118,8 +123,8 @@ change the cohorts. Given a different 01 run for an output folder that already h
 ## 04: Feedback
 
 Feedback to authors on their previous papers. Every condition is a homogeneous
-network of 16 GPT-4o agents for T = 20 rounds, with prior papers (in full) and strict citations,
-self-reflection, journal-style reports and graph logic. The conditions differ in
+network of 16 GPT-4o agents for T = 20 rounds, with self-reflection, journal-style reports and
+graph logic. The conditions differ in
 `research.metacognition_feedback.mode`:
 
 | Condition | Feedback |
@@ -148,7 +153,7 @@ single-agent settings of 01 (self-review, no collaboration). Otherwise as 01 `as
 ## 06–10: shared settings
 
 Experiments 06–10 use T = 20 rounds, a 6 / 6 / 4 GPT-4o / GPT-5 / DeepSeek mix (06: 6 / 7 / 3),
-prior papers in full with strict citations, 900 s per code cell and 3600 s per research session
+900 s per code cell and 3600 s per research session
 (06's open-ended arm: 720 s), and at most 10 concurrent research agents. Dataset: `kirc`. Each
 condition of 07–10 differs from the shared baseline only in its own switch (07's `no_reviewers`
 also has no reviewer-assignment label, which does nothing without reviewers); the tests in

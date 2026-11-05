@@ -150,10 +150,30 @@ def _action(tool: str, args: dict[str, Any]) -> str:
     return f"Thought: next step.\nAction: {json.dumps({'tool': tool, 'args': args})}"
 
 
+def _first_action(env_var: str, rest: str) -> str | None:
+    """With ``env_var`` set (an action's JSON), the reply that opens a session takes that action."""
+    first = os.environ.get(env_var)
+    if first and first not in rest:
+        return f"Thought: first, look up prior work.\nAction: {first}"
+    return None
+
+
+def _collaborator_feedback(rest: str) -> str:
+    feedback = "Final Feedback: Add a sensitivity analysis and report effect sizes."
+    first = os.environ.get("E2E_COLLABORATOR_FIRST_ACTION")
+    if first:
+        # Report the status the scripted action returned, so a test can read it in the author's
+        # timeline (collaborator timelines record no observations).
+        status = re.search(r'"status": "(\w+)"', rest.split(first)[-1])
+        feedback += f" Tool status: {status.group(1) if status else 'none'}."
+    return feedback
+
+
 def _research_step(system: str, rest: str) -> str:
     """Scripted research session: collaborate (when offered), run code once, then report.
 
     With E2E_RESEARCH_FIRST_ACTION set (an action's JSON), every session starts with that action.
+    With E2E_RESEARCH_REPORT_EXTRA set, its text is appended to the final report.
     """
     first = os.environ.get("E2E_RESEARCH_FIRST_ACTION")
     if first and first not in rest:
@@ -176,7 +196,7 @@ def _research_step(system: str, rest: str) -> str:
             )
     if not did["execute_code"]:
         return _action("execute_code", {"code": CODE})
-    return FINAL_REPORT
+    return FINAL_REPORT + os.environ.get("E2E_RESEARCH_REPORT_EXTRA", "")
 
 
 def respond(messages: list[BaseMessage]) -> tuple[str, str]:
@@ -187,9 +207,11 @@ def respond(messages: list[BaseMessage]) -> tuple[str, str]:
     if kind == "persona_expertise":
         return kind, EXPERTISE_TEXT
     if kind == "reviewer":
-        return kind, REVIEW_TEXT
+        return kind, _first_action("E2E_REVIEWER_FIRST_ACTION", rest) or REVIEW_TEXT
     if kind == "collaborator":
-        return kind, "Final Feedback: Add a sensitivity analysis and report effect sizes."
+        return kind, _first_action("E2E_COLLABORATOR_FIRST_ACTION", rest) or _collaborator_feedback(
+            rest
+        )
     if kind == "feedback_synthesizer":
         # E2E_SYNTHESIZER_REPLY lets a test make every feedback-synthesizer reply unparseable.
         return kind, os.environ.get("E2E_SYNTHESIZER_REPLY", SYNTHESIZER_JSON)

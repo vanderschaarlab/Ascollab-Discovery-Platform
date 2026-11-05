@@ -12,7 +12,7 @@ from stores import state as _global_state
 from stores.agent_registry import AgentRegistry
 from stores.paper_archive import PaperArchive
 from stores.private_paper_archive import PrivatePaperArchive
-from system.citation_tags import validate_citation_tags
+from system.citation_tags import pmc_tags_enabled, validate_citation_tags
 from system.schema import AgentNetworkMetadata
 from system.snapshot_paths import (
     resolve_iteration_snapshot_dir,
@@ -75,20 +75,17 @@ def _to_plain(obj):
     return repr(obj)
 
 
+def _citation_count_keys() -> tuple[str, ...]:
+    keys = ("total", "valid", "invalid", "archive", "arxiv", "code", "plot")
+    return (*keys, "pmc") if pmc_tags_enabled() else keys
+
+
 def _empty_citation_counts() -> dict[str, int]:
-    return {
-        "total": 0,
-        "valid": 0,
-        "invalid": 0,
-        "archive": 0,
-        "arxiv": 0,
-        "code": 0,
-        "plot": 0,
-    }
+    return dict.fromkeys(_citation_count_keys(), 0)
 
 
 def _accumulate_citation_counts(dst: dict[str, int], src: dict[str, Any]) -> None:
-    for key in ("total", "valid", "invalid", "archive", "arxiv", "code", "plot"):
+    for key in _citation_count_keys():
         dst[key] = int(dst.get(key, 0)) + int((src or {}).get(key, 0))
 
 
@@ -444,12 +441,16 @@ def _build_citation_snapshot_metadata(
                     }
                 )
 
+    schema = {
+        "archive": "[Archive: paper_id]",
+        "arxiv": "[Arxiv: paper title | author | year]",
+        "code": "[Code: brief description <=5 words]",
+    }
+    if pmc_tags_enabled():
+        schema["pmc"] = "[PMC: pmcid]"
+
     return {
-        "schema": {
-            "archive": "[Archive: paper_id]",
-            "arxiv": "[Arxiv: paper title | author | year]",
-            "code": "[Code: brief description <=5 words]",
-        },
+        "schema": schema,
         "trust_policy": {
             "archive_citable_if": "publication_status == accepted",
             "accepted_noncompliant_are_citable": True,

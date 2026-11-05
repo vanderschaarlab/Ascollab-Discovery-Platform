@@ -43,8 +43,10 @@ Set as environment variables:
 The rest, including `FORCE_BASELINE=1` (rerun the shared baseline), are listed at the top of
 `lib/common.sh`.
 
-Each script sets every setting that differs between experiments explicitly. Settings shared by all
-experiments come from `sys_config/ascollab.yaml`.
+Each script sets every setting that differs between experiments explicitly. It also turns on
+prior papers in full (`research.prior_papers`) and strict citations (`research.full_citing`),
+which every experiment uses. The other settings shared by all experiments come from
+`sys_config/ascollab.yaml`.
 
 ## Order
 

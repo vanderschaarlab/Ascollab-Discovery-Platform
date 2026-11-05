@@ -269,6 +269,22 @@ class TestSupportMetrics:
         assert result["successful_code_executions"] == 5
         assert result["lines_of_code"] == 120
 
+    def test_compute_support_counts_europe_pmc_calls(self):
+        paper = _make_paper(manuscript=RICH_MANUSCRIPT)
+
+        def read(tool_calls):
+            stats = SimpleNamespace(
+                tool_calls=tool_calls,
+                code_executions_successful=0,
+                lines_of_code=0,
+                timeline=[],
+            )
+            result = _compute_support_metrics(paper, RICH_MANUSCRIPT, stats=stats, embedder=None)
+            return result["external_papers_read"]
+
+        assert read({"arxiv": 1, "europe_pmc_fulltext": 2}) == 3
+        assert read({"arxiv": 1}) == 1
+
     def test_compute_support_with_collab_logs(self):
         """Collab-agent tool calls should be counted in external_papers_read."""
         paper = _make_paper(manuscript=RICH_MANUSCRIPT)

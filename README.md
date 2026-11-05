@@ -27,7 +27,7 @@ explains how to get the public data and how to run every experiment in the paper
 | `notebooks/expert_validation/` | Ranker vs human raters |
 | `sys_config/` | Hydra configs: the pipeline, datasets, endpoints, ranker |
 | `docs/` | Documentation |
-| `tests/` | Unit, end-to-end and golden tests (no model calls, except those marked `integration`, which call live LLM and arXiv APIs) |
+| `tests/` | Unit, end-to-end and golden tests (no model calls, except those marked `integration`, which call live LLM, arXiv and Europe PMC APIs) |
 
 ## Documentation
 

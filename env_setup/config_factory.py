@@ -12,6 +12,7 @@ from .tools import SUPPORTED_TOOLS, make_tools, retrieve_tool_signatures
 COLLAB_AGENT_TOOLS_WHITELIST = [
     "search_internal_archive",
     "arxiv",
+    "europe_pmc_fulltext",
 ]
 
 

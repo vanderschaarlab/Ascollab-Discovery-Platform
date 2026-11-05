@@ -57,6 +57,22 @@ def test_build_config_materializes_primary_and_collab_tools(monkeypatch):
     assert cfg.primary_agent_tools["arxiv"].code == "CODE"
 
 
+def test_build_config_gives_europe_pmc_to_primary_and_collab_agents():
+    cfg = config_factory.build_config(
+        dataset_keys=["tcga_kirc_neurips_hiseqv2"],
+        python_package_set_key="tcga",
+        tools_cfg={"europe_pmc_fulltext": {}},
+        goal_key="tcga",
+    )
+
+    assert "europe_pmc_fulltext" in cfg.primary_agent_tools
+    assert "europe_pmc_fulltext" in cfg.collab_agent_tools
+    line = cfg.primary_agent_tools["europe_pmc_fulltext"].tool_signature
+    assert line.startswith("- europe_pmc_fulltext: args = {")
+    for arg in ("pmcid", "doi", "pmid", "query"):
+        assert f'"{arg}": str | None' in line
+
+
 @pytest.mark.parametrize(
     "kwargs, message",
     [

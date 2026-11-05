@@ -59,6 +59,26 @@ def search_arxiv(query: str) -> str:
     return code, signature
 
 
+def _emit_europe_pmc_code() -> tuple[str, str]:
+    """Return the code note and prompt signature stub of the Europe PMC full-text tool."""
+    code = "# europe_pmc_fulltext is implemented internally."
+    signature = '''
+def europe_pmc_fulltext(
+    pmcid: Optional[str] = None,
+    doi: Optional[str] = None,
+    pmid: Optional[str] = None,
+    query: Optional[str] = None,
+) -> str:
+    """
+    Fetch the full text of one open-access PubMed Central article via Europe PMC.
+    Give pmcid, doi or pmid; otherwise the first open-access hit for `query` is fetched.
+    Returns JSON: {'status','pmcid','source_url','parsed':{title,abstract,methods,results,...},
+    'truncated','cite_as'}. Cite the article as [PMC: <pmcid>].
+    """
+'''
+    return code, signature
+
+
 def _emit_search_agent_registry_code(params: dict) -> tuple[str, str]:
     code = '''
 def registry_query_tool(query_text: str, k: int = 3) -> str:

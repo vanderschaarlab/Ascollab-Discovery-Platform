@@ -67,8 +67,8 @@ profile_main() {
   V_CODE_COLLAB=true
   V_GPT4O=6 V_GPT5=5 V_DEEPSEEK=5 V_LLAMA=0
   V_TARGET=""  # discovery_dataset.target (goal and package set); empty: the bundle's
-  V_PRIOR_PAPERS=false
-  V_FULL_CITING=false
+  V_PRIOR_PAPERS=true
+  V_FULL_CITING=true
   V_CODE_TIMEOUT=480
   V_SESSION_TIMEOUT=720
   V_MAX_CONCURRENT=null

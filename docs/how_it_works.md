@@ -73,6 +73,7 @@ descriptions and the Python packages available, the research process and the rep
 |---|---|
 | `execute_code` | Runs Python in the agent's sandbox session (state persists between calls; see [sandbox.md](sandbox.md)) |
 | `arxiv` | Searches arXiv |
+| `europe_pmc_fulltext` | Fetches the full text of an open-access PubMed Central article by PMCID, DOI, PMID or search query; papers cite it as `[PMC: <pmcid>]` (when `tools.europe_pmc.enabled` is true) |
 | `search_internal_archive` | Searches the published papers of this run |
 | `search_agent_registry` | Searches other agents by expertise |
 | `establish_collaboration` | Starts a collaboration with another agent |
@@ -80,8 +81,8 @@ descriptions and the Python packages available, the research process and the rep
 
 **Collaboration.** `establish_collaboration` builds a collaborator agent from the chosen agent's
 profile (its papers are not passed on). An agent cannot collaborate with itself. The collaborator
-can search arXiv and the archive but cannot run code; only the agent that started the
-collaboration runs code. With `research.code_collaboration` [true] the two agents
+can search arXiv and the archive (and Europe PMC, when `tools.europe_pmc.enabled` is true) but
+cannot run code; only the agent that started the collaboration runs code. With `research.code_collaboration` [true] the two agents
 pair-program: each message carries the current shared script, and the collaborator replies with a
 revised one. With it off, messages are plain text.
 
@@ -125,7 +126,7 @@ deterministic for a seed.
 **Reviewing.** Reviewers are research agents reviewing with their own model. Each review session
 sees the paper and its code (`review.include_code_in_reviews` [true]) and, unless
 `review.metrics_pipeline` is `none`, the paper's metrics (see [metrics.md](metrics.md)).
-Reviewers can search arXiv and the archive but cannot run code. A review has a structured text and
+Reviewers can search arXiv and the archive (and Europe PMC, when that tool is on) but cannot run code. A review has a structured text and
 five scores: support, soundness, significance and originality (1–4) and an overall recommendation
 (1–5).
 
@@ -179,7 +180,7 @@ These are supported and off by default; the experiment scripts switch them on
 | `research.self_reflection_prompt.enabled` | From round 2, agents start with a self-reflection on their lowest review scores and a plan to improve them |
 | `research.nature_style_papers_prompt.enabled` | Asks for a longer, journal-style final report |
 | `graph_logic.enabled` | Requires plots to be cited in papers and adds plot summaries ([plots_and_graph_logic.md](plots_and_graph_logic.md)) |
-| `research.prior_papers.enabled`, `research.full_citing` | Own earlier papers in the prompt; strict citation tags for archive, arXiv and code evidence, including the agent's own papers |
+| `research.prior_papers.enabled`, `research.full_citing` | Own earlier papers in the prompt; strict citation tags for archive, arXiv and code evidence, including the agent's own papers. Every experiment uses both |
 | `metareview.reviewerless.enabled` | No reviewers |
 | `network.social_memory.mode: markovian` | Public archive keeps only the last round |
 | `review.norm_prompt` | Reviewer norm paragraph |
